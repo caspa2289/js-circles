@@ -3,7 +3,7 @@ import {
     GRAVITY_CONST,
     PHYSICS_ITERATIONS_COUNT,
 } from './constants'
-import { Circle } from './types'
+import { AABB, Circle } from './types'
 
 const handleWallYCollision = (circle: Circle) => {
     circle.velocity.y *= -CIRCLE_BOUNCINESS
@@ -15,37 +15,19 @@ const handleWallXCollision = (circle: Circle) => {
     circle.velocity.y *= CIRCLE_BOUNCINESS
 }
 
-const determineBoxCollisions = (
-    circle: Circle,
+const determineBoxCollision = (
+    aabb: AABB,
     maxWidth: number,
     maxHeight: number,
     minWidth: number,
     minHeight: number
 ) => {
-    const result: { x: boolean; y: boolean; x1: boolean; y1: boolean } = {
-        x: false,
-        y: false,
-        x1: false,
-        y1: false,
-    }
-
-    if (circle.position.y + circle.radius >= maxHeight) {
-        result.y1 = true
-    }
-
-    if (circle.position.y - circle.radius <= minHeight) {
-        result.y = true
-    }
-
-    if (circle.position.x + circle.radius >= maxWidth) {
-        result.x1 = true
-    }
-
-    if (circle.position.x - circle.radius <= minWidth) {
-        result.x = true
-    }
-
-    return result
+    return (
+        aabb.xlt <= minWidth ||
+        aabb.xlb >= maxWidth ||
+        aabb.ylt <= minHeight ||
+        aabb.yrb >= maxHeight
+    )
 }
 
 const handleWallCollisions = (
@@ -53,33 +35,21 @@ const handleWallCollisions = (
     maxWidth: number,
     maxHeight: number
 ) => {
-    const { x, y, x1, y1 } = determineBoxCollisions(
-        circle,
+    const isColliding = determineBoxCollision(
+        circle.aabb as AABB,
         maxWidth,
         maxHeight,
         0,
         0
     )
 
-    if (y1) {
-        circle.position.y = maxHeight - circle.radius
-        handleWallYCollision(circle)
-    }
+    //if it could intersect, check all borders
+    //first determine closest point D like so
+    //https://stackoverflow.com/questions/1073336/circle-line-segment-collision-detection-algorithm
+    //somehow calculate the time of collision from there
+    //move the circle to collision point with velocity relative to time, and reflect it
 
-    if (y) {
-        circle.position.y = circle.radius
-        handleWallYCollision(circle)
-    }
-
-    if (x1) {
-        circle.position.x = maxWidth - circle.radius
-        handleWallXCollision(circle)
-    }
-
-    if (x) {
-        circle.position.x = circle.radius
-        handleWallXCollision(circle)
-    }
+    // console.log(isColliding)
 }
 
 const grid: {
@@ -295,80 +265,87 @@ export const tick = (
 ) => {
     const startTime = performance.now()
 
-    for (let i = 0; i < PHYSICS_ITERATIONS_COUNT; i++) {
-        for (let x = 0; x < circles.length; x++) {
-            const circle = circles[x]
-            circle.velocity.y += GRAVITY_CONST / PHYSICS_ITERATIONS_COUNT
-            circle.position.x += circle.velocity.x / PHYSICS_ITERATIONS_COUNT
-            circle.position.y += circle.velocity.y / PHYSICS_ITERATIONS_COUNT
+    for (let x = 0; x < circles.length; x++) {
+        const circle = circles[x]
 
-            handleWallCollisions(circle, maxWidth, maxHeight)
+        const position = circle.position
+        const nextPosition = {
+            x: position.x + circle.velocity.x,
+            y: position.y + circle.velocity.y,
         }
 
-        const grid = getSpatialGrid(circles, maxWidth, maxHeight, gridDimension)
-
-        for (let y = 0; y < grid.length; y++) {
-            const cell = grid[y]
-            for (let ci = 0; ci < cell.items.length; ci++) {
-                const circle = cell.items[ci]
-                for (let x = 0; x < cell.items.length; x++) {
-                    if (x === ci) continue
-
-                    const otherCircle = cell.items[x]
-
-                    const collisionData = determineCollision(
-                        circle,
-                        otherCircle
-                    )
-
-                    if (collisionData) {
-                        resolveCollision(
-                            circle,
-                            otherCircle,
-                            collisionData.dx,
-                            collisionData.dy
-                        )
-                    }
-                }
-
-                const {
-                    x: xCollision,
-                    y: yCollision,
-                    x1: x1Collision,
-                    y1: y1Collision,
-                } = determineBoxCollisions(
-                    circle,
-                    cell.x,
-                    cell.y,
-                    cell.x1,
-                    cell.y1
-                )
-
-                //skip adjacent cells check if circle is fully contined within own cell
-                //in best case gets a 20% speed up, worst case - nothing
-                if (xCollision || yCollision || x1Collision || y1Collision) {
-                    for (let v = 0; v < cell.relevantCells.length; v++) {
-                        const relevantCell = grid[cell.relevantCells[v]]
-                        for (let z = 0; z < relevantCell.items.length; z++) {
-                            const otherCircle = relevantCell.items[z]
-                            const collisionData = determineCollision(
-                                circle,
-                                otherCircle
-                            )
-                            if (collisionData) {
-                                resolveCollision(
-                                    circle,
-                                    otherCircle,
-                                    collisionData.dx,
-                                    collisionData.dy
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        circle.aabb = {
+            xlt: position.x - circle.radius,
+            ylt: position.y - circle.radius,
+            xrt: nextPosition.x - circle.radius,
+            yrt: nextPosition.y - circle.radius,
+            xrb: position.x + circle.radius,
+            yrb: position.y + circle.radius,
+            xlb: nextPosition.x + circle.radius,
+            ylb: nextPosition.y + circle.radius,
         }
+
+        handleWallCollisions(circle, maxWidth, maxHeight)
+
+        circle.velocity.y += GRAVITY_CONST
+        circle.position.x += circle.velocity.x
+        circle.position.y += circle.velocity.y
     }
+
+    // const grid = getSpatialGrid(circles, maxWidth, maxHeight, gridDimension)
+
+    // for (let y = 0; y < grid.length; y++) {
+    //     const cell = grid[y]
+    //     for (let ci = 0; ci < cell.items.length; ci++) {
+    //         const circle = cell.items[ci]
+    //         for (let x = 0; x < cell.items.length; x++) {
+    //             if (x === ci) continue
+
+    //             const otherCircle = cell.items[x]
+
+    //             const collisionData = determineCollision(circle, otherCircle)
+
+    //             if (collisionData) {
+    //                 resolveCollision(
+    //                     circle,
+    //                     otherCircle,
+    //                     collisionData.dx,
+    //                     collisionData.dy
+    //                 )
+    //             }
+    //         }
+
+    //         const {
+    //             x: xCollision,
+    //             y: yCollision,
+    //             x1: x1Collision,
+    //             y1: y1Collision,
+    //         } = determineBoxCollisions(circle, cell.x, cell.y, cell.x1, cell.y1)
+
+    //         //skip adjacent cells check if circle is fully contined within own cell
+    //         //in best case gets a 20% speed up, worst case - nothing
+    //         if (xCollision || yCollision || x1Collision || y1Collision) {
+    //             for (let v = 0; v < cell.relevantCells.length; v++) {
+    //                 const relevantCell = grid[cell.relevantCells[v]]
+    //                 for (let z = 0; z < relevantCell.items.length; z++) {
+    //                     const otherCircle = relevantCell.items[z]
+    //                     const collisionData = determineCollision(
+    //                         circle,
+    //                         otherCircle
+    //                     )
+    //                     if (collisionData) {
+    //                         resolveCollision(
+    //                             circle,
+    //                             otherCircle,
+    //                             collisionData.dx,
+    //                             collisionData.dy
+    //                         )
+    //                     }
+    //                 }
+    //             }
+    //         }
+    //     }
+    // }
 
     return performance.now() - startTime
 }

@@ -10,36 +10,14 @@ import { Circle } from './types'
 const width = 400
 const height = 400
 
-let prevTime = 0
-
 let is2dEnabled = false
 let isWebGPUEnabled = false
 
-// let colorData: number[] = []
 let CIRCLES: Circle[] = []
 
 const radius = 3
 
-// const xFactors = [
-//     -radius * 55,
-//     -radius * 30,
-//     -radius * 20,
-//     0,
-//     radius * 55,
-//     radius * 30,
-//     radius * 20,
-// ]
-
-const xFactors = [
-    radius * 32.1,
-    radius * 30,
-    radius * 27.9,
-    radius * 25.8,
-    // 0,
-    // radius * 35,
-    // radius * 30,
-    // radius * 25,
-]
+const xFactors = [radius * 32.1, radius * 30, radius * 27.9, radius * 25.8]
 
 const optimalGridSize = radius * 2.6755 //this is a magic number from practical tests
 
@@ -61,8 +39,8 @@ const onFrameEnd = (frameCount: number) => {
             index: CIRCLES.length,
             radius,
             velocity: { x: 2, y: -5 },
-            // color: [255, 255, 0],
-            color: colors[CIRCLES.length] as [number, number, number],
+            color: [255, 255, 0],
+            // color: colors[CIRCLES.length] as [number, number, number],
             position: {
                 x: 30,
                 y: factor,
@@ -72,8 +50,8 @@ const onFrameEnd = (frameCount: number) => {
             index: CIRCLES.length,
             radius,
             velocity: { x: -2, y: -5 },
-            // color: [255, 255, 0],
-            color: colors[CIRCLES.length] as [number, number, number],
+            color: [255, 255, 0],
+            // color: colors[CIRCLES.length] as [number, number, number],
             position: {
                 x: width - 30,
                 y: factor,
@@ -84,8 +62,8 @@ const onFrameEnd = (frameCount: number) => {
             index: CIRCLES.length,
             radius,
             velocity: { x: 3, y: 3 },
-            // color: [255, 255, 0],
-            color: colors[CIRCLES.length] as [number, number, number],
+            color: [255, 255, 0],
+            // color: colors[CIRCLES.length] as [number, number, number],
             position: {
                 x: width / 2 - radius,
                 y: factor,
@@ -111,7 +89,7 @@ const runWebGPU = async (
 
     const { pipeline, buffer, bindGroup, device, context } = setupData
 
-    const getNextFrame = (time: number) => {
+    const getNextFrame = () => {
         if (!isWebGPUEnabled) return
 
         frameCount++
@@ -151,7 +129,7 @@ const run2d = (
         throw new Error('Failed to initialize 2d context')
     }
 
-    const getNextFrame = (time: number) => {
+    const getNextFrame = () => {
         if (!is2dEnabled) return
 
         frameCount++
