@@ -61,8 +61,8 @@ const onFrameEnd = (frameCount: number) => {
             index: CIRCLES.length,
             radius,
             velocity: { x: 2, y: -5 },
-            // color: [255, 255, 0],
-            color: colors[CIRCLES.length] as [number, number, number],
+            color: [255, 255, 0],
+            // color: colors[CIRCLES.length] as [number, number, number],
             position: {
                 x: 30,
                 y: factor,
@@ -72,8 +72,8 @@ const onFrameEnd = (frameCount: number) => {
             index: CIRCLES.length,
             radius,
             velocity: { x: -2, y: -5 },
-            // color: [255, 255, 0],
-            color: colors[CIRCLES.length] as [number, number, number],
+            color: [255, 255, 0],
+            // color: colors[CIRCLES.length] as [number, number, number],
             position: {
                 x: width - 30,
                 y: factor,
@@ -84,8 +84,8 @@ const onFrameEnd = (frameCount: number) => {
             index: CIRCLES.length,
             radius,
             velocity: { x: 3, y: 3 },
-            // color: [255, 255, 0],
-            color: colors[CIRCLES.length] as [number, number, number],
+            color: [255, 255, 0],
+            // color: colors[CIRCLES.length] as [number, number, number],
             position: {
                 x: width / 2 - radius,
                 y: factor,

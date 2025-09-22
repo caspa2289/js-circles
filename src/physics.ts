@@ -29,11 +29,11 @@ const determineBoxCollisions = (
         y1: false,
     }
 
-    if (circle.position.y + circle.radius >= maxHeight) {
+    if (circle.position.y + circle.radius > maxHeight) {
         result.y1 = true
     }
 
-    if (circle.position.y - circle.radius <= minHeight) {
+    if (circle.position.y - circle.radius < minHeight) {
         result.y = true
     }
 
@@ -82,14 +82,16 @@ const handleWallCollisions = (
     }
 }
 
-const grid: {
+interface IGridCell {
     x: number
     y: number
     x1: number
     y1: number
     items: Circle[]
     relevantCells: number[]
-}[] = []
+}
+
+const grid: IGridCell[] = []
 
 const getSpatialGrid = (
     circles: Circle[],
@@ -279,11 +281,33 @@ const resolveCollision = (
 const determineCollision = (circle: Circle, otherCircle: Circle) => {
     const rad = circle.radius + otherCircle.radius
 
-    let dx = otherCircle.position.x - circle.position.x
-    let dy = otherCircle.position.y - circle.position.y
+    let dx = otherCircle.position.x - circle.position.x || Number.MIN_VALUE
+    let dy = otherCircle.position.y - circle.position.y || Number.MIN_VALUE
 
     if (dx * dx + dy * dy <= rad * rad) {
         return { dx, dy }
+    }
+}
+
+const resolveCell = (cell: IGridCell) => {
+    for (let i = 0; i < cell.items.length; i++) {
+        const circle = cell.items[i]
+        for (let x = 0; x < cell.items.length; x++) {
+            if (x === i) continue
+
+            const otherCircle = cell.items[x]
+
+            const collisionData = determineCollision(circle, otherCircle)
+
+            if (collisionData) {
+                resolveCollision(
+                    circle,
+                    otherCircle,
+                    collisionData.dx,
+                    collisionData.dy
+                )
+            }
+        }
     }
 }
 
@@ -307,30 +331,13 @@ export const tick = (
 
         const grid = getSpatialGrid(circles, maxWidth, maxHeight, gridDimension)
 
-        for (let y = 0; y < grid.length; y++) {
+        let y = 0
+
+        while (y < grid.length) {
             const cell = grid[y]
+            resolveCell(cell)
             for (let ci = 0; ci < cell.items.length; ci++) {
                 const circle = cell.items[ci]
-                for (let x = 0; x < cell.items.length; x++) {
-                    if (x === ci) continue
-
-                    const otherCircle = cell.items[x]
-
-                    const collisionData = determineCollision(
-                        circle,
-                        otherCircle
-                    )
-
-                    if (collisionData) {
-                        resolveCollision(
-                            circle,
-                            otherCircle,
-                            collisionData.dx,
-                            collisionData.dy
-                        )
-                    }
-                }
-
                 const {
                     x: xCollision,
                     y: yCollision,
@@ -343,12 +350,14 @@ export const tick = (
                     cell.x1,
                     cell.y1
                 )
+                const isCircleContained =
+                    !xCollision && !yCollision && !x1Collision && !y1Collision
 
-                //skip adjacent cells check if circle is fully contined within own cell
-                //in best case gets a 20% speed up, worst case - nothing
-                if (xCollision || yCollision || x1Collision || y1Collision) {
-                    for (let v = 0; v < cell.relevantCells.length; v++) {
-                        const relevantCell = grid[cell.relevantCells[v]]
+                for (let v = 0; v < cell.relevantCells.length; v++) {
+                    const relevantCell = grid[cell.relevantCells[v]]
+                    resolveCell(relevantCell)
+                    //skip adjacent cells check if circle is fully contined within own cell
+                    if (!isCircleContained) {
                         for (let z = 0; z < relevantCell.items.length; z++) {
                             const otherCircle = relevantCell.items[z]
                             const collisionData = determineCollision(
@@ -367,6 +376,11 @@ export const tick = (
                     }
                 }
             }
+            // if ((y + 2) % gridDimension === 0) {
+            //     y += gridDimension + 3
+            // } else {
+            y += 1
+            // }
         }
     }
 
